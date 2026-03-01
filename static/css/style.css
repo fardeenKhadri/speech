@@ -184,6 +184,70 @@ main {
     color: rgba(0, 242, 255, 0.3);
 }
 
+.icon-btn {
+    background: transparent;
+    border: none;
+    color: var(--neon-blue);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    transition: all 0.3s ease;
+    border-radius: 4px;
+    margin-right: 0.5rem;
+}
+
+.icon-btn:hover {
+    background: rgba(0, 242, 255, 0.1);
+    box-shadow: 0 0 10px rgba(0, 242, 255, 0.3);
+}
+
+.preview-container {
+    position: relative;
+    display: inline-block;
+    margin-bottom: 1rem;
+    padding: 5px;
+    border: 1px solid var(--neon-blue);
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 4px;
+    max-width: 200px;
+}
+
+.preview-container img {
+    max-width: 100%;
+    max-height: 150px;
+    display: block;
+    border-radius: 2px;
+}
+
+.remove-btn {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    background: var(--neon-purple);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 10px rgba(188, 19, 254, 0.5);
+}
+
+.log-entry img {
+    max-width: 300px;
+    max-height: 200px;
+    display: block;
+    margin-top: 0.5rem;
+    border: 1px solid var(--neon-blue);
+    border-radius: 4px;
+}
+
 /* Animations */
 @keyframes flicker {
     0% {
