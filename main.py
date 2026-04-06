@@ -1,6 +1,7 @@
 import os
 import uuid
 import io
+import json
 from PIL import Image
 from flask import Flask, request, jsonify, render_template
 from dotenv import load_dotenv
@@ -41,23 +42,33 @@ def chat():
         if request.content_type.startswith('multipart/form-data'):
             user_text = request.form.get("message")
             session_id = request.form.get("session_id", DEFAULT_SESSION_ID)
+            loc_str = request.form.get("location")
+            location_data = json.loads(loc_str) if loc_str else None
             image_file = request.files.get("image")
         else:
             data = request.json
             user_text = data.get("message")
             session_id = data.get("session_id", DEFAULT_SESSION_ID)
+            location_data = data.get("location")
             image_file = None
 
-        if not user_text and not image_file:
-            return jsonify({"error": "No message or image provided"}), 400
+        if not user_text and not image_file and not location_data:
+            return jsonify({"error": "No message, image, or location provided"}), 400
 
         if session_id not in SESSIONS:
             SESSIONS[session_id] = []
 
+        actual_user_text = user_text if user_text else ""
+        if location_data:
+            lat = location_data.get("lat")
+            lng = location_data.get("lng")
+            location_context = f"\n[System Note: The user's current precise GPS location is Latitude {lat}, Longitude {lng}. Use these coordinates to understand their context and answer any local queries like 'nearest metro', 'restaurants nearby', etc.]"
+            actual_user_text += location_context
+
         # 1. Add user message to history using types.Content
         user_parts = []
-        if user_text:
-            user_parts.append(types.Part(text=user_text))
+        if actual_user_text.strip():
+            user_parts.append(types.Part(text=actual_user_text))
         
         if image_file:
             # Convert file to bytes and get mime type

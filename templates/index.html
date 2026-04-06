@@ -40,6 +40,10 @@
                     <img id="image-preview" src="" alt="Preview">
                     <button id="remove-image" class="remove-btn">&times;</button>
                 </div>
+                <div id="location-preview-container" class="preview-container" style="display: none; align-items: center; padding: 5px 10px; border: 1px solid #0ff; margin-bottom: 15px;">
+                    <span style="color: #0ff; font-family: 'Share Tech Mono', monospace;">[GPS COORDINATES ACQUIRED]</span>
+                    <button id="remove-location" class="remove-btn" style="position: static; margin-left: 10px;">&times;</button>
+                </div>
                 <div class="input-area">
                     <span class="prompt">></span>
                     <input type="file" id="image-input" accept="image/*" style="display: none;">
@@ -49,6 +53,17 @@
                             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                             <circle cx="8.5" cy="8.5" r="1.5"></circle>
                             <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                    </button>
+                    <button id="location-btn" class="icon-btn" title="Attach Location">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <line x1="12" y1="2" x2="12" y2="4"></line>
+                            <line x1="12" y1="20" x2="12" y2="22"></line>
+                            <line x1="2" y1="12" x2="4" y2="12"></line>
+                            <line x1="20" y1="12" x2="22" y2="12"></line>
                         </svg>
                     </button>
                     <input type="text" id="user-input" placeholder="Enter command or query..." autocomplete="off">
