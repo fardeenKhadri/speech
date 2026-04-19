@@ -91,8 +91,8 @@ h1.glitch {
 main {
     flex: 1;
     display: flex;
-    flex-direction: column;
-    gap: 1rem;
+    flex-direction: row; /* Side by side modules */
+    gap: 1.5rem;
     min-height: 0;
 }
 
@@ -106,17 +106,96 @@ main {
     flex-direction: column;
 }
 
+.visual-sensor {
+    flex: 0 0 350px; /* Fixed width for camera sensor */
+}
+
 .terminal {
     flex: 1;
     min-height: 0;
 }
 
-.module-header h2 {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 1rem;
+.module-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     margin-bottom: 1rem;
     border-bottom: 1px solid var(--neon-blue);
     padding-bottom: 0.5rem;
+}
+
+.module-header h2 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.9rem;
+    margin: 0;
+    border: none;
+    padding: 0;
+}
+
+.status-indicator {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+}
+
+.status-indicator.active {
+    color: var(--neon-green);
+    text-shadow: 0 0 5px var(--neon-green);
+    box-shadow: 0 0 5px rgba(57, 255, 20, 0.3);
+}
+
+.camera-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: #000;
+    border: 1px solid var(--neon-blue);
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+#camera-feed {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(1.2) contrast(1.1) sepia(0.2) hue-rotate(180deg); /* Sci-fi look */
+}
+
+.scanlines-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%);
+    background-size: 100% 2px;
+    pointer-events: none;
+    opacity: 0.5;
+}
+
+.camera-controls {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.action-btn {
+    flex: 1;
+    background: transparent;
+    border: 1px solid var(--neon-blue);
+    color: var(--neon-blue);
+    font-family: 'Share Tech Mono', monospace;
+    padding: 0.6rem;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+    font-size: 0.8rem;
+}
+
+.action-btn:hover {
+    background: var(--neon-blue);
+    color: var(--dark-bg);
+    box-shadow: 0 0 15px var(--neon-blue);
 }
 
 .terminal-content {
@@ -261,4 +340,36 @@ main {
 
 .container {
     animation: flicker 0.1s infinite alternate;
+}
+
+/* Audio specific styles */
+.icon-btn.recording {
+    color: var(--neon-purple);
+    animation: pulse-red 1.5s infinite;
+}
+
+.icon-btn.muted {
+    opacity: 0.4;
+}
+
+@keyframes pulse-red {
+    0% {
+        box-shadow: 0 0 0 0 rgba(188, 19, 254, 0.4);
+    }
+    70% {
+        box-shadow: 0 0 0 10px rgba(188, 19, 254, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(188, 19, 254, 0);
+    }
+}
+
+/* Mobile adjustments */
+@media (max-width: 768px) {
+    main {
+        flex-direction: column;
+    }
+    .visual-sensor {
+        flex: 0 0 auto;
+    }
 }

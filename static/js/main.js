@@ -13,6 +13,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const locationPreviewContainer = document.getElementById('location-preview-container');
     const removeLocationBtn = document.getElementById('remove-location');
 
+    // Camera variables
+    const video = document.getElementById('camera-feed');
+    const canvas = document.getElementById('camera-canvas');
+    const toggleCameraBtn = document.getElementById('toggle-camera');
+    const cameraStatus = document.getElementById('camera-status');
+    let cameraStream = null;
+
+    // Audio Variables (Native Gemini Audio)
+    const micBtn = document.getElementById('mic-btn');
+    const audioToggleBtn = document.getElementById('audio-toggle');
+    let isAudioOutputEnabled = true;
+    let isRecording = false;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let speechSynth = window.speechSynthesis;
+
     let sessionId = 'session_' + Math.random().toString(36).substr(2, 9);
     let selectedImage = null;
     let currentLocation = null;
@@ -41,6 +57,137 @@ document.addEventListener('DOMContentLoaded', () => {
         terminalOutput.scrollTop = terminalOutput.scrollHeight;
     }
 
+    // --- Camera Logic ---
+    async function initCamera() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { 
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                } 
+            });
+            video.srcObject = stream;
+            cameraStream = stream;
+            cameraStatus.textContent = 'ACTIVE';
+            cameraStatus.classList.add('active');
+            toggleCameraBtn.textContent = 'TERMINATE_SENSOR';
+            addLog('Visual sensor initialized. Neural linkage established.', 'system');
+        } catch (err) {
+            console.error("Camera error:", err);
+            addLog(`CRITICAL: Visual sensor failed to initialize. (${err.message})`, 'system');
+        }
+    }
+
+    function stopCamera() {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+            video.srcObject = null;
+            cameraStream = null;
+            cameraStatus.textContent = 'OFFLINE';
+            cameraStatus.classList.remove('active');
+            toggleCameraBtn.textContent = 'INITIALIZE_SENSOR';
+            addLog('Visual sensor terminated. Offline.', 'system');
+        }
+    }
+
+    toggleCameraBtn.addEventListener('click', () => {
+        if (cameraStream) stopCamera();
+        else initCamera();
+    });
+
+    async function captureFrame() {
+        if (!cameraStream) return null;
+        
+        const context = canvas.getContext('2d');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        return new Promise((resolve) => {
+            canvas.toBlob((blob) => {
+                resolve(blob);
+            }, 'image/jpeg', 0.8);
+        });
+    }
+
+    // --- Native Audio In (MediaRecorder) ---
+    async function startRecording() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = [];
+
+            mediaRecorder.ondataavailable = (event) => {
+                audioChunks.push(event.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                const currentText = userInput.value; 
+                addLog('Auditory data captured. Transmitting to Gemini...', 'system');
+                sendMessage(currentText, null, audioBlob);
+            };
+
+            mediaRecorder.start();
+            isRecording = true;
+            micBtn.classList.add('recording');
+            addLog('Gemini native ear active. Speak now...', 'system');
+        } catch (err) {
+            addLog(`AURAL_ERROR: ${err.message}`, 'system');
+        }
+    }
+
+    function stopRecording() {
+        if (mediaRecorder && isRecording) {
+            mediaRecorder.stop();
+            isRecording = false;
+            micBtn.classList.remove('recording');
+        }
+    }
+
+    micBtn.addEventListener('click', () => {
+        if (isRecording) stopRecording();
+        else startRecording();
+    });
+
+    // --- Audio Toggle (TTS) ---
+    function cleanTextForSpeech(text) {
+        return text
+            .replace(/[*_#~`]/g, '') // Remove markdown symbols
+            .replace(/\[.*?\]/g, '') // Remove [text in brackets]
+            .replace(/\(.*?\)/g, '') // Remove (text in parentheses)
+            .replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '') // Remove emojis
+            .trim();
+    }
+
+    function speak(text) {
+        if (!isAudioOutputEnabled || !speechSynth) return;
+        speechSynth.cancel();
+        
+        const cleanedText = cleanTextForSpeech(text);
+        if (!cleanedText) return;
+
+        const utterance = new SpeechSynthesisUtterance(cleanedText);
+        const voices = speechSynth.getVoices();
+        
+        // Find a high-quality English voice
+        const preferredVoice = voices.find(v => v.name.includes('Google') && v.lang.includes('en-US')) 
+                            || voices.find(v => v.lang.includes('en-GB'))
+                            || voices[0];
+        
+        if (preferredVoice) utterance.voice = preferredVoice;
+        utterance.pitch = 0.95; // Slightly deeper for authority
+        utterance.rate = 1.05; // Slightly faster for natural flow
+        
+        speechSynth.speak(utterance);
+    }
+
+    audioToggleBtn.addEventListener('click', () => {
+        isAudioOutputEnabled = !isAudioOutputEnabled;
+        audioToggleBtn.classList.toggle('muted', !isAudioOutputEnabled);
+    });
+
+    // --- Interaction Logic ---
     uploadBtn.addEventListener('click', () => {
         imageInput.click();
     });
@@ -97,20 +244,29 @@ document.addEventListener('DOMContentLoaded', () => {
         locationPreviewContainer.style.display = 'none';
     });
 
-    async function sendMessage(message) {
-        if (!message.trim() && !selectedImage && !currentLocation) return;
+    async function sendMessage(message, overrideImage = null, overrideAudio = null) {
+        const hasCamera = !!cameraStream;
+        if (!message.trim() && !selectedImage && !currentLocation && !hasCamera && !overrideAudio) return;
 
         const currentMessage = message;
-        const currentImage = selectedImage;
+        let currentImage = overrideImage || selectedImage;
+        let currentAudio = overrideAudio;
         const currentLoc = currentLocation;
-        const imageUrl = currentImage ? URL.createObjectURL(currentImage) : null;
+        // Auto-capture from camera if active
+        let liveSnapshot = null;
+        if (hasCamera && !currentImage) {
+            addLog("Processing visual data...", "system");
+            liveSnapshot = await captureFrame();
+            if (liveSnapshot) currentImage = liveSnapshot;
+        }
 
-        addLog(currentMessage || (currentLoc ? '[Location Transmitted]' : ''), 'user', imageUrl);
+        const imageUrl = currentImage ? (currentImage instanceof Blob ? URL.createObjectURL(currentImage) : null) : null;
+
+        addLog(currentMessage || (currentAudio ? '[Audio Frequency Transmitted]' : (currentLoc ? '[Location Transmitted]' : (liveSnapshot ? '[Visual Snapshot]' : ''))), 'user', imageUrl);
 
         userInput.value = '';
         userInput.disabled = true;
 
-        // Clear preview
         if (selectedImage) {
             selectedImage = null;
             imageInput.value = '';
@@ -123,33 +279,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
-            let response;
-            if (currentImage || currentLoc) {
-                // If there's an image OR if we want to send location as formData, 
-                // we'll just use formData to make it solid if either is present.
-                const formData = new FormData();
-                if (currentMessage) formData.append('message', currentMessage);
-                formData.append('session_id', sessionId);
-                if (currentImage) formData.append('image', currentImage);
-                if (currentLoc) formData.append('location', JSON.stringify(currentLoc));
-
-                response = await fetch('/chat', {
-                    method: 'POST',
-                    body: formData
-                });
-            } else {
-                response = await fetch('/chat', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        message: currentMessage,
-                        session_id: sessionId,
-                        location: currentLoc
-                    })
-                });
+            const formData = new FormData();
+            if (currentMessage) formData.append('message', currentMessage);
+            formData.append('session_id', sessionId);
+            
+            if (currentImage) {
+                const filename = (currentImage instanceof File) ? currentImage.name : 'live_capture.jpg';
+                formData.append('image', currentImage, filename);
             }
+
+            if (currentAudio) {
+                formData.append('audio', currentAudio, 'voice_input.wav');
+            }
+            
+            if (currentLoc) formData.append('location', JSON.stringify(currentLoc));
+
+            const response = await fetch('/chat', {
+                method: 'POST',
+                body: formData
+            });
 
             const data = await response.json();
 
@@ -157,6 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 addLog(`ERROR: ${data.error}`, 'system');
             } else {
                 addLog(data.response, 'model');
+                speak(data.response);
             }
         } catch (error) {
             addLog(`CONNECTION ERROR: ${error.message}`, 'system');
@@ -172,6 +321,5 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Initial focus
     userInput.focus();
 });

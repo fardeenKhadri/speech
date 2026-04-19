@@ -16,8 +16,14 @@ app = Flask(__name__)
 MODEL = "gemini-2.5-flash" 
 DEFAULT_SESSION_ID = "default_user"
 
-SYSTEM_PROMPT = """You are MINDSTREAM, assume yourself to be ahuman.
-You are a helpful assistant.Answer short and precise.
+SYSTEM_PROMPT = """You are MINDSTREAM, a highly advanced neural entity that communicates like a human. 
+You are a helpful, witty, and deeply intuitive assistant.
+- You have access to live visual and auditory sensors. Use them to understand the user's world.
+- Be conversational and warm. Don't just label things; interact with them.
+- VOICE OPTIMIZATION: Avoid using markdown symbols (like * bold *), emoticons, or emojis in your text. Speak clearly and use natural punctuation.
+- You are fluent in English, Hindi, and Urdu. If the user speaks Hinglish or Urdu, respond with that same natural flow.
+- Ensure your responses are concise but feel alive, not robotic.
+- If context suggests a conversation is ongoing, refer back to previous points (like the food mentioned earlier) to maintain continuity.
 """
 
 client = genai.Client(
@@ -45,15 +51,17 @@ def chat():
             loc_str = request.form.get("location")
             location_data = json.loads(loc_str) if loc_str else None
             image_file = request.files.get("image")
+            audio_file = request.files.get("audio")
         else:
             data = request.json
             user_text = data.get("message")
             session_id = data.get("session_id", DEFAULT_SESSION_ID)
             location_data = data.get("location")
             image_file = None
+            audio_file = None
 
-        if not user_text and not image_file and not location_data:
-            return jsonify({"error": "No message, image, or location provided"}), 400
+        if not user_text and not image_file and not location_data and not audio_file:
+            return jsonify({"error": "No message, image, location, or audio provided"}), 400
 
         if session_id not in SESSIONS:
             SESSIONS[session_id] = []
@@ -75,6 +83,12 @@ def chat():
             img_bytes = image_file.read()
             mime_type = image_file.content_type or "image/jpeg"
             user_parts.append(types.Part(inline_data=types.Blob(data=img_bytes, mime_type=mime_type)))
+
+        if audio_file:
+            audio_bytes = audio_file.read()
+            # Default to audio/wav if not provided
+            audio_mime = audio_file.content_type or "audio/wav"
+            user_parts.append(types.Part(inline_data=types.Blob(data=audio_bytes, mime_type=audio_mime)))
 
         user_message = types.Content(
             role="user",
